@@ -265,4 +265,4 @@ See [ALGORITHMS.md](ALGORITHMS.md): the steps, the engines, the scene marks, the
 
 Manifest Pressure is free software under the **GNU General Public License, version 3** (`GPL-3.0-only`):
 you may use, study, share and change it, and every version you distribute must also be open source
-under the same license. The full text is in [LICENSE](LICENSE).
+under the same license. The full text is in [LICENSE](LICENSE); the copyright notice is in [NOTICE](NOTICE).
