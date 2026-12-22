@@ -7,7 +7,7 @@ name = "manifest-pressure"
 version = "8.6.0"
 description = "Manifest Pressure (v7-v10) — Open-source video, image, and audio compression CLI by HusseinALEmara"
 readme = "README.md"
-license = {text = "GPL-3.0-or-later"}
+license = {text = "GPL-3.0-only"}
 requires-python = ">=3.9"
 authors = [
     {name = "HusseinALEmara"}
