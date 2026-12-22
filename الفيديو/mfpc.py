@@ -2013,6 +2013,10 @@ def download_from_url(
         title = Path(urlparse(url).path or "").stem or video_id
     disk_label = sanitize_disk_name(title, fallback=video_id)
     display_label = ascii_display(title, fallback=video_id)
+    if display_label:
+        # The title is known before anything is downloaded; the desktop window shows it
+        # while the work goes on, not only "[1/4] Fetching video info...".
+        dash.update(title=display_label)
 
     cached = find_existing_download(disk_label)
     if cached is not None:
@@ -2440,6 +2444,15 @@ def process_links_file(
                 else:
                     in_dir, src, label, _reused = download_from_url(url, dash, res_mon, cookies_file=cookies_file)
                     folder = in_dir.name
+                if bool(settings.load().get("device_check_results", True)):
+                    from manifest_pressure import dedupe
+                    duplicate = dedupe.find_duplicate(src)
+                    if duplicate is not None:
+                        dedupe.mark_already_compressed(src, duplicate)
+                        mark_link_done_in_file(links_path, url)
+                        succeeded += 1
+                        ui.say("ok", f"Already compressed ({i}/{len(urls)}): {label} -> {duplicate.name}; skipped")
+                        continue
                 stem = src.stem.removesuffix("_original")
                 if output_arg:
                     dst = Path(output_arg).expanduser().resolve()
@@ -2456,6 +2469,7 @@ def process_links_file(
                 try:
                     from manifest_pressure import device_scan as ds
                     ds.mark_source_done(src, dst)
+                    dash.update(compressed_total=ds.count_compressed_files(), compressed_now=succeeded + 1)
                 except Exception:
                     pass
                 succeeded += 1
@@ -2486,6 +2500,7 @@ def process_inbox_links(
     settled_sec: float = 0.0,
     dry_run: bool = False,
     roots: list[Path] | None = None,
+    dash: LiveDashboard | None = None,
 ) -> tuple[int, int]:
     """Take every `.txt` with links dropped into the folder of originals, when `device_txt` is On.
 
@@ -2521,11 +2536,13 @@ def process_inbox_links(
             ui.say("info", f"[DRY-RUN] links file in the folder of originals: {links_path} ({url_count} link(s))")
             continue
         ui.say("info", f"Links file found in the folder of originals: {shown}")
-        dash = LiveDashboard(use_ansi=use_ansi)
+        own_dash = dash is None
+        screen = LiveDashboard(use_ansi=use_ansi) if dash is None else dash
         try:
-            ok_cnt, bad_cnt, _tot = process_links_file(links_path, plan, dash, res_mon, cookies_file=cookies_file, card=False)
+            ok_cnt, bad_cnt, _tot = process_links_file(links_path, plan, screen, res_mon, cookies_file=cookies_file, card=False)
         finally:
-            dash.close()
+            if own_dash:
+                screen.close()
         ok_total += ok_cnt
         bad_total += bad_cnt
         if bad_cnt and parse_links_file(links_path):
@@ -2908,6 +2925,7 @@ def ask_processor(cfg: dict) -> str | None:
 
 def show_main_menu() -> str:
     cfg, jobs, hw = settings.load(), load_registry(), detect_hardware_info()
+    from manifest_pressure import device_scan as ds
     memory = f"{hw['ram_avail_gb']:.1f} GB of {hw['ram_total_gb']:.0f} GB" if hw["ram_total_gb"] else "unknown"
     room = ui.panel_room()
     ui.menu(f"Manifest Pressure {__version__}", "small films that play everywhere", [
@@ -2922,6 +2940,7 @@ def show_main_menu() -> str:
             ui.Choice("0", "Exit")])),
         ("Settings now, and this computer", ui.beside(ui.facts(settings_facts(cfg)), ui.facts([
             ("Processor", f"{hw['physical_cores']} cores, {hw['logical_cores']} threads"), ("Graphics processor", gpu.short_name()),
+            ("Compressed files", f"{ds.count_compressed_files()} on this computer"),
             ("Free memory", memory), ("Free disk space", fmt_size(shutil.disk_usage(Path.home()).free))]), room))])
     return ui.ask("Choose [0-7]")
 
@@ -3072,16 +3091,26 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
-def make_device_video_runner(plan: Plan, res_mon: ResourceMonitor, use_ansi: bool) -> Callable[[Path, Path], tuple[int, int]]:
-    """A video compressor for the folder scan: writes the result to `dst` and closes the live screen."""
+def make_device_video_runner(
+    plan: Plan,
+    res_mon: ResourceMonitor,
+    use_ansi: bool,
+    dash: LiveDashboard | None = None,
+) -> Callable[[Path, Path], tuple[int, int]]:
+    """A video compressor for the folder scan: writes the result to `dst`.
+
+    With `dash`, the given live screen is shared and kept open (a desktop window, for
+    example); otherwise a terminal screen is made for each film and closed.
+    """
     def run(src: Path, dst: Path) -> tuple[int, int]:
-        dash = LiveDashboard(use_ansi=use_ansi)
+        screen = dash if dash is not None else LiveDashboard(use_ansi=use_ansi)
         try:
             job = plan.job(src, dst, ascii_display(src.stem, fallback="video"))
             saved = load_registry().get(job_key_for(src, dst))
-            return run_job(as_begun(job, saved) if saved else job, dash, res_mon, saved is not None, plan, card=False)
+            return run_job(as_begun(job, saved) if saved else job, screen, res_mon, saved is not None, plan, card=False)
         finally:
-            dash.close()
+            if dash is None:
+                screen.close()
     return run
 
 
@@ -3094,6 +3123,7 @@ def run_device_scan_command(
     force: bool = False,
     settled_sec: float = 0.0,
     quiet_if_nothing: bool = False,
+    dash: LiveDashboard | None = None,
 ) -> None:
     """One pass over the scan sources: `.txt` files with links first, then media folders.
 
@@ -3114,12 +3144,12 @@ def run_device_scan_command(
     if bool(cfg.get("device_txt", True)):
         process_inbox_links(
             plan, res_mon, use_ansi, cookies_file=args.cookies, settled_sec=0.0,
-            dry_run=dry_run, roots=link_roots,
+            dry_run=dry_run, roots=link_roots, dash=dash,
         )
-    runner = make_device_video_runner(plan, res_mon, use_ansi)
+    runner = make_device_video_runner(plan, res_mon, use_ansi, dash=dash)
     ds.run_scan(
         video_runner=runner, folder_value=folder_value, dry_run=dry_run, force=force,
-        settled_sec=settled_sec, quiet=quiet_if_nothing,
+        settled_sec=settled_sec, quiet=quiet_if_nothing, progress=dash,
     )
 
 
@@ -3215,6 +3245,7 @@ def main() -> None:
 
 def compress_input(user_input: str, args: argparse.Namespace, plan: Plan, dash: LiveDashboard, res_mon: ResourceMonitor) -> None:
     """Compress what the user named: a link, a folder or a file. Nothing is asked."""
+    from manifest_pressure import dedupe
     user_input = clean_input_path(user_input)
 
     def target(folder: str, stem: str) -> Path:
@@ -3291,6 +3322,9 @@ def compress_input(user_input: str, args: argparse.Namespace, plan: Plan, dash: 
             began, films = time.monotonic(), []
             folder = sanitize_disk_name(path.name, fallback="batch")
             for i, vid in enumerate(videos, start=1):
+                if not args.force and (duplicate := dedupe.find_duplicate(vid)) is not None:
+                    ui.say("info", f"Already compressed: {vid.name} -> {duplicate.name}; skipped")
+                    continue
                 label = f"[{i}/{len(videos)}] {ascii_display(vid.stem, fallback=f'video_{i}')}"
                 dst = target(folder, sanitize_disk_name(vid.stem, fallback=f"video_{i}"))
                 a, b = compress(plan.job(vid, dst, label), card=False)
@@ -3299,6 +3333,9 @@ def compress_input(user_input: str, args: argparse.Namespace, plan: Plan, dash: 
             ui.result_card(f"{len(videos)} videos", sum(f[1] for f in films), sum(f[2] for f in films), str(dst.parent), took=time.monotonic() - began, films=films)
             return
 
+        if not args.force and (duplicate := dedupe.find_duplicate(path)) is not None:
+            ui.say("info", f"Already compressed: {path.name} -> {duplicate.name}; skipped")
+            return
         stem = sanitize_disk_name(path.stem, fallback="video")
         in_dir = inputs_root() / stem
         in_dir.mkdir(parents=True, exist_ok=True)
