@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "manifest-pressure"
+version = "8.6.0"
+description = "Manifest Pressure (v7-v10) — Open-source video, image, and audio compression CLI by HusseinALEmara"
+readme = "README.md"
+license = {text = "GPL-3.0-or-later"}
+requires-python = ">=3.9"
+authors = [
+    {name = "HusseinALEmara"}
+]
+dependencies = [
+    "yt-dlp>=2024.10.0",
+    "yt-dlp-ejs>=0.3.0",
+    "numpy>=1.24.0",
+    "opencv-python>=4.8.0",
+    "zstandard>=0.21.0",
+    "Pillow>=10.0.0",
+    "psutil>=5.9.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/HusseinALEmara"
+
+[project.scripts]
+startmf = "manifest_pressure.cli:startmf_main"
+mfpc = "manifest_pressure.cli:mfpc_main"
+mfpp = "manifest_pressure.cli:mfpp_main"
+mfpv = "manifest_pressure.cli:mfpv_main"
+manifestplayer = "manifest_pressure.cli:manifestplayer_main"
+mpplay = "manifest_pressure.cli:manifestplayer_main"
+mfpcut = "manifest_pressure.cli:mfpcut_main"
+
+[tool.setuptools.packages.find]
+include = ["manifest_pressure*"]

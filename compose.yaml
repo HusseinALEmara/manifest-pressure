@@ -1,0 +1,30 @@
+# A server that compresses by itself: every film put into ./ManifestPressure_Inputs comes out in ./ManifestPressure_Results.
+#
+#   mkdir -p ManifestPressure_Inputs ManifestPressure_Results
+#   docker compose up -d          start it, also after every restart of the server
+#   docker compose logs -f        watch it
+#   docker compose down           stop it; a film that was begun is continued next time
+#
+# Originals are kept. Add "--delete-original" to the command to delete each one after its result was checked.
+services:
+  manifest-pressure:
+    build: .
+    image: manifest-pressure:8.6.0
+    command: ["mfpc", "auto", "1"]
+    user: "${PUID:-1000}:${PGID:-1000}"  # the owner of the two folders
+    restart: unless-stopped
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - state:/data/.manifest_pressure
+      - ./ManifestPressure_Inputs:/data/Desktop/ManifestPressure_Inputs
+      - ./ManifestPressure_Results:/data/Desktop/ManifestPressure_Results
+    # The graphics processor. Without these lines the processor does all of the work.
+    # Intel or AMD (the number is the group of /dev/dri/renderD128: stat -c %g /dev/dri/renderD128):
+    # devices: ["/dev/dri:/dev/dri"]
+    # group_add: ["993"]
+    # NVIDIA (needs the NVIDIA Container Toolkit on the server):
+    # gpus: all
+volumes:
+  state:

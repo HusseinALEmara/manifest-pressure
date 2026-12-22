@@ -1,0 +1,9 @@
+*
+!Dockerfile
+!docker/requirements.txt
+!docker/fetch_ffmpeg.py
+!pyproject.toml
+!README.md
+!LICENSE
+!manifest_pressure
+**/__pycache__

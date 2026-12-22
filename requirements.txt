@@ -1,0 +1,7 @@
+yt-dlp>=2024.10.0
+yt-dlp-ejs>=0.3.0
+numpy>=1.24.0
+opencv-python>=4.8.0
+zstandard>=0.21.0
+Pillow>=10.0.0
+psutil>=5.9.0

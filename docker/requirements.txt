@@ -1,0 +1,10 @@
+# Exact versions, so that every device gets the same tool. yt-dlp has no fixed version on purpose:
+# YouTube changes often, and `manifest-pressure update` must bring the newest one.
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+zstandard==0.26.0
+Pillow==13.0.0
+psutil==7.2.2
+pytubefix==11.4.0
+yt-dlp
+yt-dlp-ejs
