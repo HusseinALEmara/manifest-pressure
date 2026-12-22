@@ -12,6 +12,12 @@ def mfpc_main() -> None:
     video.main()
 
 
+def mfpc_gui_main() -> None:
+    """The same tool in a desktop window; the terminal command stays as it is."""
+    from manifest_pressure import gui
+    gui.main()
+
+
 def mfpp_main() -> None:
     image.main()
 

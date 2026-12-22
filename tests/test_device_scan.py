@@ -17,6 +17,10 @@ def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(video, "REGISTRY_FILE", tmp_path / "jobs.json")
     monkeypatch.setattr(video, "PROCESSED_DB_PATH", tmp_path / "processed.json")
     monkeypatch.delenv("MANIFEST_PRESSURE_CONTAINER", raising=False)
+    # The real Desktop folders are never read or written by a test, not even for a result check.
+    from manifest_pressure import dedupe
+    dedupe.clear_cache()
+    settings.save({**settings.load(), "inputs_folder": str(tmp_path / "Inputs"), "results_folder": str(tmp_path / "Results")})
 
 
 # --- Ending only ---

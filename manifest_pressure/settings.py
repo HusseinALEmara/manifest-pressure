@@ -81,6 +81,9 @@ TABLE = {
     "device_auto": Setting("Scan at every start", True, {True: ("On", "the scan folder is processed first when mfpc opens"), False: ("Off", "only when asked")}),
     "device_txt": Setting("Scan: text files (.txt)", True, {True: ("On", "links and folder lists dropped in the folder of originals are taken automatically"),
                                                              False: ("Off", "text files in the folder of originals are left alone")}),
+    "device_check_results": Setting("Scan: skip films already compressed", True,
+                                    {True: ("On", "the results are searched by title and size, and the first 10 seconds are compared"),
+                                     False: ("Off", "every media file is compressed again")}),
     "device_video": Setting("Scan: videos", True, {True: ("On", ""), False: ("Off", "")}),
     "device_images": Setting("Scan: pictures", True, {True: ("On", ""), False: ("Off", "")}),
     "device_audio": Setting("Scan: sound", True, {True: ("On", ""), False: ("Off", "")}),
@@ -91,7 +94,7 @@ GROUPS = {
     "Folders and watcher": ("inputs_folder", "results_folder", "auto_delete_original", "preview", "keep_days"),
     "Downloads and updates": ("download_quality", "auto_update_tools"),
     "Pictures and sound files": ("picture_strength", "picture_noise", "recording", "recording_bitrate"),
-    "Folder scan": ("device_folder", "device_auto", "device_txt", "device_video", "device_images", "device_audio", "device_delete_original"),
+    "Folder scan": ("device_folder", "device_auto", "device_txt", "device_check_results", "device_video", "device_images", "device_audio", "device_delete_original"),
 }
 FOLDERS = {"inputs_folder": "ManifestPressure_Inputs", "results_folder": "ManifestPressure_Results"}
 

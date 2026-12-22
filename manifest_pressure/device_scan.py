@@ -335,7 +335,7 @@ def should_skip_file(path: Path, data: dict, force: bool = False) -> bool:
         return True  # our own result file: never compress it again, even with --force
     if force:
         return False
-    return rec.get("status") in {"done", "skipped_not_smaller", "trashed_original"}
+    return rec.get("status") in {"done", "skipped_not_smaller", "trashed_original", "already_compressed"}
 
 
 def mark_source_done(
@@ -365,6 +365,29 @@ def is_handled_by_scan(path: Path, registry_path: Path | None = None, force: boo
     """True when the folder scan already handled `path` (its own result, a finished source, or one already small)."""
     reg = load_registry(registry_path)
     return should_skip_file(path, reg, force=force)
+
+
+def count_results_in(reg: dict) -> int:
+    """How many results recorded in `reg` are still on the computer (a deleted one stops counting)."""
+    outputs: set[str] = set()
+    for key, rec in reg.get("entries", {}).items():
+        if rec.get("status") not in {"output_created", "done", "trashed_original", "already_compressed"}:
+            continue
+        out = rec.get("output") or (key if rec.get("status") == "output_created" else "")
+        if not out:
+            continue
+        try:
+            p = Path(out)
+            if p.exists() and p.stat().st_size > 0:
+                outputs.add(str(p.resolve()))
+        except OSError:
+            continue
+    return len(outputs)
+
+
+def count_compressed_files(registry_path: Path | None = None) -> int:
+    """The number the user sees: results made by the tool that are on this computer now."""
+    return count_results_in(load_registry(REGISTRY_PATH if registry_path is None else registry_path))
 
 
 # --- Moving an original to the Recycle Bin / Trash (never a hard delete) ---
@@ -571,12 +594,16 @@ def run_scan(
     settled_sec: float = SETTLED_SEC,
     registry_path: Path | None = None,
     quiet: bool = False,
+    progress: object | None = None,
 ) -> ScanSummary:
     """Scan the folders once and compress every media file found, by ending only.
 
     With no `folder_value`, the folder of originals (`ManifestPressure_Inputs`) is scanned first
     and created if missing, plus the configured scan folder and `.txt` folder lists in the inbox.
     With `folder_value`, that folder is scanned instead (and created if missing).
+
+    `progress` is a live screen (anything with `update(**values)`): it is told how many results
+    exist on the computer and how many were handled in this pass, after every file.
     """
     cfg = settings.load()
     if folder_value is not None:
@@ -615,6 +642,17 @@ def run_scan(
     delete_orig = bool(cfg.get("device_delete_original", False))
     vid_ext = "." + str(cfg.get("default_format", "mp4")).lstrip(".")
 
+    def publish() -> None:
+        if progress is None:
+            return
+        try:
+            progress.update(compressed_total=count_results_in(reg), compressed_now=summary.processed,
+                            compressed_skipped=summary.skipped)
+        except Exception:
+            pass
+
+    publish()
+
     def compress_image(src: Path, tmp: Path) -> None:
         from manifest_pressure import image as mp_image
         strength = cfg.get("picture_strength", "balanced")
@@ -633,12 +671,29 @@ def run_scan(
     for kind, src in candidates:
         if should_skip_file(src, reg, force=force):
             summary.skipped += 1
+            publish()
             continue
+        if not force and bool(cfg.get("device_check_results", True)):
+            # The result files are the truth, not a `# DONE` line that can be lost:
+            # title and size first, then the first 10 seconds of both are compared.
+            from manifest_pressure import dedupe
+            duplicate = dedupe.find_duplicate(src, cfg=cfg)
+            if duplicate is not None:
+                summary.skipped += 1
+                if dry_run:
+                    ui.say("info", f"[DRY-RUN] ({kind}) {src} is already compressed: {duplicate}")
+                else:
+                    dedupe.mark_already_compressed(src, duplicate, reg_path)
+                    reg = load_registry(reg_path)
+                    ui.say("info", f"({kind}) {src.name}: already compressed ({duplicate.name}); skipped")
+                publish()
+                continue
         target_ext = ".avif" if kind == "image" else ".opus" if kind == "audio" else vid_ext
         tmp_out, final_out = _result_paths(src, target_ext, reg)
         if dry_run:
             ui.say("info", f"[DRY-RUN] ({kind}) {src} -> {final_out}")
             summary.processed += 1
+            publish()
             continue
         if kind == "video" and video_runner is None:
             summary.skipped += 1
@@ -661,6 +716,7 @@ def run_scan(
             else:
                 summary.skipped += 1
                 ui.say("info", f"({kind}) {src.name}: already small; original kept")
+            publish()
         except KeyboardInterrupt:
             _remove_tmp(tmp_out, src)
             save_registry(reg, reg_path)
@@ -672,11 +728,13 @@ def run_scan(
                 raise
             summary.failed += 1
             ui.say("error", f"Failed ({kind}) {src.name}")
+            publish()
         except Exception as exc:
             _remove_tmp(tmp_out, src)
             save_registry(reg, reg_path)
             summary.failed += 1
             ui.say("error", f"Failed ({kind}) {src.name}: {exc}")
+            publish()
 
     if not dry_run:
         save_registry(reg, reg_path)

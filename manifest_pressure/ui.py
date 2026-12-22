@@ -374,6 +374,11 @@ class LiveDashboard:
                       *((head, str(d[key])) for head, key in (("Memory used by this work", "ram_used"), ("Free memory", "ram_free"), ("Free disk space", "disk_free"),
                                                               ("Environment", "environment")) if d.get(key))]
             out.append(("This computer", table(tuple(h for h, _ in values), [tuple(v for _, v in values)], room)))
+        if d.get("compressed_total") is not None:
+            out.append(("Compressed files", table(
+                ("On this computer", "In this run", "Skipped"),
+                [(str(d["compressed_total"]), str(d.get("compressed_now", 0)), str(d.get("compressed_skipped", 0)))],
+                room)))
         notes = [(head, str(d[key])) for head, key in (("Now", "status"), ("Why", "why"), ("Preview", "preview_file"), ("Keys", "keys")) if d.get(key)]
         if notes:
             out.append(("Notes", facts(notes)))

@@ -76,10 +76,22 @@ command; then each one is deleted after its result was checked. Lines for the gr
 |---|---|
 | `startmf` | Checks the tools it needs and installs what is missing |
 | `mfpc` | Compresses a video, from a file, a folder or a link |
+| `mfpc-gui` | The same tool in a desktop window with buttons; the terminal command stays |
 | `mfpcut` | Lists the scenes of a compressed video and cuts them out |
 | `manifestplayer` | Plays a video with sound, and paints back the frames that engine 8 and `--drop` left out. `--restore` writes the whole film again |
 | `mfpp` | Compresses an image to 10-bit AVIF |
 | `mfpv` | Compresses speech or music to Opus |
+
+### Desktop window
+
+```bash
+mfpc-gui
+```
+
+The same tool in a window with buttons: choose a file, paste links, scan now, check how many results are on the computer,
+open the folders. The title of a film is shown as soon as it is known from the link, and the progress bar, the step and the
+log are the same screen the terminal draws. The work itself is the same code, and the terminal is installed beside it:
+use whichever you like. Settings are still the terminal menu, opened from the window by its own button.
 
 ### Video
 
@@ -122,6 +134,13 @@ This is on by default in Settings -> Folder scan -> "Scan: text files (.txt)"; t
 file found in any folder being scanned is read the same way. Downloaded originals are marked as finished, so the media scan
 does not compress them a second time.
 
+**A film that was already compressed is not compressed again.** Before each file, the results are searched by title and
+size; a candidate must be smaller than the original, and then the first 10 seconds of both are compared. If they show the
+same thing, the file is skipped. The result files decide, not a `# DONE` line that can be deleted or written again by
+mistake. This is on by default (Settings -> Folder scan -> "Scan: skip films already compressed"); `--force` compresses
+anyway. The menu and the live screen also show how many results the tool has on this computer: deleting one lowers the
+number, a new one raises it.
+
 ```bash
 mfpc scan                      # one pass over the links `.txt`, then the folder of originals and any folder chosen in Settings
 mfpc scan "D:\Media"           # one pass over this folder as well (created if missing); links inside it are taken too
@@ -147,7 +166,7 @@ watcher too (from its next film on), until it is changed. What is written on the
 | Folders and watcher | Folder of originals, folder of results (**on the Desktop**). Delete originals (**no**, yes). Preview while working (**on**, off). Keep paused films (**7** days). Folder watcher on and off |
 | Downloads and updates | Highest quality of downloads (**the best that fits the disk**, 2160, 1440, 1080, 720 or 480 lines). Automatic updates (**on**, off). YouTube cookies. Update now |
 | Pictures and sound files | Strength for pictures and cleaning of their noise. Speech, music or low delay, and the size of sound files |
-| Folder scan | Scan folder (**empty = the folder of originals first**; may stay empty). Scan at every start (**on**). Scan: text files (.txt) in the folder of originals (**on**). Scan videos, pictures, sound (**on** each). Move originals to Recycle Bin (**no**, yes) |
+| Folder scan | Scan folder (**empty = the folder of originals first**; may stay empty). Scan at every start (**on**). Scan: text files (.txt) in the folder of originals (**on**). Scan: skip films already compressed (**on**). Scan videos, pictures, sound (**on** each). Move originals to Recycle Bin (**no**, yes) |
 
 "First values" sets everything back. Engine 10 aims at a size, whatever the film shows:
 "Balanced" at a sixth of the original or less, "Smaller file" at a ninth, "Better picture" at two fifths. Engine 9 is near its limit already: "Smaller file"
