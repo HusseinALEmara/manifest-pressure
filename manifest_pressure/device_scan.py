@@ -390,6 +390,24 @@ def count_compressed_files(registry_path: Path | None = None) -> int:
     return count_results_in(load_registry(REGISTRY_PATH if registry_path is None else registry_path))
 
 
+def count_pending_media(cfg: dict | None = None, settled_sec: float = SETTLED_SEC) -> int:
+    """How many pictures, sound files or videos the scan would take now (no content check yet)."""
+    cfg = settings.load() if cfg is None else cfg
+    folders, _problems = _collect_folders(cfg, include_inbox=True, include_inputs_folder=True)
+    if not folders:
+        return 0
+    reg = load_registry()
+    found = iter_media(
+        folders,
+        include_images=bool(cfg.get("device_images", True)),
+        include_audio=bool(cfg.get("device_audio", True)),
+        include_video=bool(cfg.get("device_video", True)),
+        settled_sec=settled_sec,
+        skip_folders=_own_folders(cfg),
+    )
+    return sum(1 for _kind, path in found if not should_skip_file(path, reg))
+
+
 # --- Moving an original to the Recycle Bin / Trash (never a hard delete) ---
 
 def move_to_trash(target: Path) -> bool:

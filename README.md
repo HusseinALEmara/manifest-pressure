@@ -76,28 +76,10 @@ command; then each one is deleted after its result was checked. Lines for the gr
 |---|---|
 | `startmf` | Checks the tools it needs and installs what is missing |
 | `mfpc` | Compresses a video, from a file, a folder or a link |
-| `mfpc-gui` | The same tool in a desktop window with buttons; the terminal command stays |
 | `mfpcut` | Lists the scenes of a compressed video and cuts them out |
 | `manifestplayer` | Plays a video with sound, and paints back the frames that engine 8 and `--drop` left out. `--restore` writes the whole film again |
 | `mfpp` | Compresses an image to 10-bit AVIF |
 | `mfpv` | Compresses speech or music to Opus |
-
-### Desktop window
-
-```bash
-mfpc-gui
-```
-
-A modern Flutter window, opened as a desktop window without browser bars (Chrome or Edge is used for the window; the page
-comes from the tool itself on 127.0.0.1, so nothing leaves the computer). Its buttons: compress a file (chosen in the file
-dialog), paste links, scan now, see how many results are on the computer, open the folders, open the settings. The title of
-a film is shown as soon as it is known from the link, with a progress bar and the activity log. The work itself is the same
-code, and the terminal is installed beside it: use whichever you like. Settings stay the terminal menu, opened from the
-window by its own button. `mfpc-gui --simple` opens the older Tk window instead.
-
-The Flutter source is in `gui_app/` (`flutter build web --release`); its built page is packed into
-`manifest_pressure/web_app.zip` so no Flutter is needed on another computer. A native Windows build (no browser at all)
-needs Visual Studio's C++ tools, which are not always installed; the window works without them.
 
 ### Video
 

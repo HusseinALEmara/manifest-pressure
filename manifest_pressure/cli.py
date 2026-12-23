@@ -12,12 +12,6 @@ def mfpc_main() -> None:
     video.main()
 
 
-def mfpc_gui_main() -> None:
-    """The modern window; the older Tk window if the page is not built. The terminal stays as it is."""
-    from manifest_pressure import webui
-    webui.main()
-
-
 def mfpp_main() -> None:
     image.main()
 

@@ -28,7 +28,6 @@ Homepage = "https://github.com/HusseinALEmara"
 [project.scripts]
 startmf = "manifest_pressure.cli:startmf_main"
 mfpc = "manifest_pressure.cli:mfpc_main"
-mfpc-gui = "manifest_pressure.cli:mfpc_gui_main"
 mfpp = "manifest_pressure.cli:mfpp_main"
 mfpv = "manifest_pressure.cli:mfpv_main"
 manifestplayer = "manifest_pressure.cli:manifestplayer_main"
@@ -37,6 +36,3 @@ mfpcut = "manifest_pressure.cli:mfpcut_main"
 
 [tool.setuptools.packages.find]
 include = ["manifest_pressure*"]
-
-[tool.setuptools.package-data]
-manifest_pressure = ["web_app.zip"]

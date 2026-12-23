@@ -2492,6 +2492,49 @@ def process_links_file(
     return succeeded, failed, len(urls)
 
 
+LINKS_NOTE = (
+    "# Put video links here (one per line), then run the tool with: mfpc\n"
+    "# Lines starting with # are ignored; a finished link becomes '# DONE ...'.\n"
+)
+
+
+def ensure_links_file() -> Path | None:
+    """Give the folder of originals a links.txt with a short note when it has no links file."""
+    try:
+        inbox = inputs_root()
+    except OSError:
+        return None
+    try:
+        for p in inbox.iterdir():
+            if p.is_file() and p.suffix.lower() == ".txt" and p.name.lower().startswith("links"):
+                return None
+    except OSError:
+        return None
+    target = inbox / "links.txt"
+    try:
+        target.write_text(LINKS_NOTE, encoding="utf-8")
+    except OSError:
+        return None
+    return target
+
+
+def ask_what_to_scan(links: int, media: int) -> str:
+    """What to work on when both links and media are waiting: 'links', 'media' or 'both'."""
+    if links <= 0:
+        return "media"
+    if media <= 0:
+        return "links"
+    ui.menu("Both are waiting", "", [("What should be done first?", [
+        f"{links} link(s) in text files, and {media} picture(s), sound or video file(s) in the folder of originals.",
+        "",
+        "1  Links only",
+        "2  Videos in the folder only",
+        "3  Both together (Enter)",
+    ])])
+    choice = ui.ask("Choose [1-3]").strip()
+    return {"1": "links", "2": "media"}.get(choice, "both")
+
+
 def process_inbox_links(
     plan: Plan,
     res_mon: ResourceMonitor,
@@ -3124,6 +3167,7 @@ def run_device_scan_command(
     settled_sec: float = 0.0,
     quiet_if_nothing: bool = False,
     dash: LiveDashboard | None = None,
+    what: str = "both",
 ) -> None:
     """One pass over the scan sources: `.txt` files with links first, then media folders.
 
@@ -3137,20 +3181,22 @@ def run_device_scan_command(
     cfg = settings.load()
     plan = plan_for(args)
     if folder_value is None:
+        ensure_links_file()
         link_roots = ds.load_scan_folders(cfg)
     else:
         explicit_cfg = {**cfg, "device_folder": folder_value}
         link_roots = ds.load_scan_folders(explicit_cfg, include_inbox=False, include_inputs_folder=False)
-    if bool(cfg.get("device_txt", True)):
+    if what in ("links", "both") and bool(cfg.get("device_txt", True)):
         process_inbox_links(
             plan, res_mon, use_ansi, cookies_file=args.cookies, settled_sec=0.0,
             dry_run=dry_run, roots=link_roots, dash=dash,
         )
-    runner = make_device_video_runner(plan, res_mon, use_ansi, dash=dash)
-    ds.run_scan(
-        video_runner=runner, folder_value=folder_value, dry_run=dry_run, force=force,
-        settled_sec=settled_sec, quiet=quiet_if_nothing, progress=dash,
-    )
+    if what in ("media", "both"):
+        runner = make_device_video_runner(plan, res_mon, use_ansi, dash=dash)
+        ds.run_scan(
+            video_runner=runner, folder_value=folder_value, dry_run=dry_run, force=force,
+            settled_sec=settled_sec, quiet=quiet_if_nothing, progress=dash,
+        )
 
 
 def main() -> None:
@@ -3192,7 +3238,17 @@ def main() -> None:
             from manifest_pressure import device_scan as ds
             cfg = settings.load()
             if cfg.get("device_auto", False):
-                run_device_scan_command(args, res_mon, use_ansi, settled_sec=ds.SETTLED_SEC, quiet_if_nothing=True)
+                what = "both"
+                if sys.stdin.isatty():
+                    pending_media = ds.count_pending_media(cfg)
+                    pending_links = 0
+                    if bool(cfg.get("device_txt", True)):
+                        try:
+                            pending_links = sum(len(parse_links_file(p)) for p in scan_pending_links_files(inputs_root(), 0.0))
+                        except OSError:
+                            pending_links = 0
+                    what = ask_what_to_scan(pending_links, pending_media)
+                run_device_scan_command(args, res_mon, use_ansi, settled_sec=ds.SETTLED_SEC, quiet_if_nothing=True, what=what)
         while not user_input:
             pick = show_main_menu()
             if pick == "0":

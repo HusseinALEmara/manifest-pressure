@@ -480,6 +480,71 @@ def test_opening_mfpc_processes_links_in_the_folder_of_originals_by_itself(
     assert not (inputs / "photo_compressed.avif").exists()
 
 
+# --- The links file, and what to work on ---
+
+def test_the_links_file_is_made_with_a_note_when_missing(tmp_path: Path) -> None:
+    inputs = tmp_path / "Inputs"
+    settings.save({**settings.load(), "inputs_folder": str(inputs)})
+    made = video.ensure_links_file()
+    assert made == inputs / "links.txt" and made.is_file()
+    text = made.read_text(encoding="utf-8")
+    assert "Put video links here" in text and "mfpc" in text
+    assert all(line.startswith("#") for line in text.splitlines() if line.strip())  # nothing to process
+    assert video.ensure_links_file() is None  # it is there now, nothing is overwritten
+    made.write_text("# my own\nhttps://a.example/1\n", encoding="utf-8")
+    assert video.ensure_links_file() is None
+    assert "https://a.example/1" in made.read_text(encoding="utf-8")
+    made.unlink()
+    (inputs / "links.txt.txt").write_text("", encoding="utf-8")
+    assert video.ensure_links_file() is None  # any links*.txt counts
+
+
+def test_what_to_scan_is_asked_only_when_both_are_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[str] = []
+    monkeypatch.setattr(video.ui, "ask", lambda prompt: asked.append(prompt) or "1")
+    assert video.ask_what_to_scan(2, 3) == "links" and asked
+    monkeypatch.setattr(video.ui, "ask", lambda prompt: "2")
+    assert video.ask_what_to_scan(2, 3) == "media"
+    monkeypatch.setattr(video.ui, "ask", lambda prompt: "")
+    assert video.ask_what_to_scan(2, 3) == "both"
+    monkeypatch.setattr(video.ui, "ask", lambda prompt: pytest.fail("must not ask"))
+    assert video.ask_what_to_scan(0, 3) == "media"
+    assert video.ask_what_to_scan(2, 0) == "links"
+
+
+def test_the_choice_decides_what_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    done: list[str] = []
+    monkeypatch.setattr(video, "process_inbox_links", lambda *a, **k: done.append("links") or (0, 0))
+    monkeypatch.setattr(video, "make_device_video_runner", lambda *a, **k: (lambda s, d: (0, 0)))
+    monkeypatch.setattr(device_scan, "run_scan", lambda **k: done.append("media") or device_scan.ScanSummary())
+    args = video.build_parser().parse_args(["scan"])
+    settings.save({**settings.load(), "device_txt": True})
+    video.run_device_scan_command(args, object(), False, what="links")
+    assert done == ["links"]
+    done.clear()
+    video.run_device_scan_command(args, object(), False, what="media")
+    assert done == ["media"]
+    done.clear()
+    video.run_device_scan_command(args, object(), False)
+    assert done == ["links", "media"]
+
+
+def test_pending_media_counts_only_new_work(tmp_path: Path) -> None:
+    inputs = tmp_path / "Inputs"
+    inputs.mkdir()
+    (inputs / "a.mp4").write_bytes(b"a" * 100)
+    (inputs / "b.png").write_bytes(b"b" * 100)
+    settings.save({**settings.load(), "inputs_folder": str(inputs), "device_folder": "",
+                   "device_images": True, "device_video": True, "device_audio": False})
+    assert device_scan.count_pending_media(settings.load(), settled_sec=0.0) == 2
+    reg = device_scan.load_registry()
+    reg["entries"][device_scan._file_key(inputs / "a.mp4")] = {
+        "size": 100, "mtime": int((inputs / "a.mp4").stat().st_mtime), "status": "done",
+    }
+    device_scan.save_registry(reg)
+    assert device_scan.count_pending_media(settings.load(), settled_sec=0.0) == 1
+
+
 # --- Settings ---
 
 def test_scan_folder_setting(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

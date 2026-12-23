@@ -1,14 +1,13 @@
 """The result check: title and size first, then the first 10 seconds; and the live counter."""
 from __future__ import annotations
 
-import queue
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from manifest_pressure import dedupe, device_scan, gui, settings, video
+from manifest_pressure import dedupe, device_scan, settings, video
 
 
 @pytest.fixture(autouse=True)
@@ -145,18 +144,6 @@ def test_a_result_beside_its_original_is_not_compressed_again(tmp_path: Path, mo
     device_scan.run_scan(video_runner=runner, settled_sec=0.0)
     assert "Film_compressed.mp4" not in taken
     assert "Holiday_compressed.mp4" in taken  # a film may really be called that
-
-
-# --- The window's live screen (no display needed) ---
-
-def test_the_window_dashboard_sends_what_the_terminal_would_draw() -> None:
-    messages: "queue.Queue[tuple[str, object]]" = queue.Queue()
-    dash = gui.GuiDashboard(messages)
-    dash.update(step="[2/4] Downloading (My Film)", pct=42.0, title="My Film")
-    kind, data = messages.get_nowait()
-    assert kind == "update" and data["title"] == "My Film" and data["pct"] == 42.0
-    dash.close()  # nothing is closed between jobs
-    dash.clear_screen()
 
 
 # --- Settings ---
