@@ -219,6 +219,31 @@ def same_content(a: Path, b: Path) -> bool:
 
 # --- The whole check ---
 
+RESULT_NAME = re.compile(r"(?i)_compressed(_\d+)?(_v\d+)?$")
+
+
+def is_existing_result(path: Path, cfg: dict | None = None) -> bool:
+    """True when `path` is itself a result of the tool, not new work.
+
+    It must be named `..._compressed...` AND either its original lies beside it
+    (`Film.mp4` next to `Film_compressed.mp4`) or it lies in the results folder.
+    A film that merely has "compressed" in its name is still compressed.
+    """
+    if not RESULT_NAME.search(path.stem):
+        return False
+    base = RESULT_NAME.sub("", path.stem)
+    if path.with_name(base + path.suffix).exists():
+        return True
+    cfg = settings.load() if cfg is None else cfg
+    for root in result_roots(cfg):
+        try:
+            path.resolve().relative_to(root.resolve())
+            return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
 def find_duplicate(src: Path, cfg: dict | None = None, check_content: bool = True) -> Path | None:
     """An existing result of `src`, or None. Title and size first, then the first 10 seconds."""
     cfg = settings.load() if cfg is None else cfg

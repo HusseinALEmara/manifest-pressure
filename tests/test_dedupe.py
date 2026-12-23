@@ -120,6 +120,33 @@ def test_the_scan_skips_a_duplicate_instead_of_compressing_it(tmp_path: Path, mo
     assert device_scan.is_handled_by_scan(src)
 
 
+def test_a_result_beside_its_original_is_not_compressed_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    media = tmp_path / "Media"
+    media.mkdir()
+    (media / "Film.mp4").write_bytes(b"x" * 1000)
+    (media / "Film_compressed.mp4").write_bytes(b"y" * 100)
+    (media / "Holiday_compressed.mp4").write_bytes(b"h" * 100)  # no Holiday.mp4 beside it: just a name
+    assert dedupe.is_existing_result(media / "Film_compressed.mp4")
+    assert not dedupe.is_existing_result(media / "Holiday_compressed.mp4")
+    in_results = tmp_path / "Results" / "Elsewhere_compressed.mp4"
+    in_results.parent.mkdir(parents=True)
+    in_results.write_bytes(b"e" * 100)
+    assert dedupe.is_existing_result(in_results)
+    monkeypatch.setattr(dedupe, "find_duplicate", lambda *a, **k: None)
+    taken: list[str] = []
+
+    def runner(s: Path, d: Path) -> tuple[int, int]:
+        taken.append(s.name)
+        d.write_bytes(b"z" * 10)
+        return 1000, 10
+
+    settings.save({**settings.load(), "device_folder": str(media), "device_images": False,
+                   "device_audio": False, "device_video": True})
+    device_scan.run_scan(video_runner=runner, settled_sec=0.0)
+    assert "Film_compressed.mp4" not in taken
+    assert "Holiday_compressed.mp4" in taken  # a film may really be called that
+
+
 # --- The window's live screen (no display needed) ---
 
 def test_the_window_dashboard_sends_what_the_terminal_would_draw() -> None:

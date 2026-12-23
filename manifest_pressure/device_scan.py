@@ -668,15 +668,21 @@ def run_scan(
 
     if not quiet:
         ui.say("info", f"Scanning {len(folders)} folder(s) for pictures, sound and video (by file ending only)...")
+    from manifest_pressure import dedupe
+    check_results = bool(cfg.get("device_check_results", True))
     for kind, src in candidates:
         if should_skip_file(src, reg, force=force):
             summary.skipped += 1
             publish()
             continue
-        if not force and bool(cfg.get("device_check_results", True)):
+        if not force and dedupe.is_existing_result(src, cfg):
+            # A result written beside its original (or in the results folder) is not new work.
+            summary.skipped += 1
+            publish()
+            continue
+        if not force and check_results:
             # The result files are the truth, not a `# DONE` line that can be lost:
             # title and size first, then the first 10 seconds of both are compared.
-            from manifest_pressure import dedupe
             duplicate = dedupe.find_duplicate(src, cfg=cfg)
             if duplicate is not None:
                 summary.skipped += 1
