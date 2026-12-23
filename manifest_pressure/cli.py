@@ -13,9 +13,9 @@ def mfpc_main() -> None:
 
 
 def mfpc_gui_main() -> None:
-    """The same tool in a desktop window; the terminal command stays as it is."""
-    from manifest_pressure import gui
-    gui.main()
+    """The modern window; the older Tk window if the page is not built. The terminal stays as it is."""
+    from manifest_pressure import webui
+    webui.main()
 
 
 def mfpp_main() -> None:

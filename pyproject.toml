@@ -37,3 +37,6 @@ mfpcut = "manifest_pressure.cli:mfpcut_main"
 
 [tool.setuptools.packages.find]
 include = ["manifest_pressure*"]
+
+[tool.setuptools.package-data]
+manifest_pressure = ["web_app.zip"]
