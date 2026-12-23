@@ -390,6 +390,55 @@ def count_compressed_files(registry_path: Path | None = None) -> int:
     return count_results_in(load_registry(REGISTRY_PATH if registry_path is None else registry_path))
 
 
+def clean_old_links(days: int = 30, registry_path: Path | None = None, dry_run: bool = False) -> tuple[int, int]:
+    """After `days`, remove the link of a finished original and put the original in the Recycle Bin.
+
+    Only when its result still exists: the result is never lost. A file that cannot be moved
+    keeps its link for the next try. Returns (links removed, originals moved).
+    """
+    if days <= 0:
+        return 0, 0
+    path = REGISTRY_PATH if registry_path is None else registry_path
+    reg = load_registry(path)
+    entries = reg.get("entries", {})
+    now = _now_ts()
+    removed = moved = 0
+    for key, rec in list(entries.items()):
+        if rec.get("status") not in {"done", "already_compressed", "trashed_original"}:
+            continue
+        result = rec.get("output")
+        if not result or not Path(result).exists():
+            continue  # the only copy must never be lost
+        src = Path(key)
+        try:
+            made = float(rec.get("ts") or 0.0)
+        except (TypeError, ValueError):
+            made = 0.0
+        if not made:
+            try:
+                made = min(Path(result).stat().st_mtime, src.stat().st_mtime if src.exists() else Path(result).stat().st_mtime)
+            except OSError:
+                continue
+        if now - made < days * 86400.0:
+            continue
+        if src.exists() and src.is_file():
+            if dry_run:
+                moved += 1
+            else:
+                move_to_trash(src)
+                if src.exists():
+                    continue  # it could not be moved: keep the link and try next time
+                moved += 1
+        elif src.exists():
+            continue  # a folder or something else is never deleted here
+        if not dry_run:
+            entries.pop(key, None)
+        removed += 1
+    if removed and not dry_run:
+        save_registry(reg, path)
+    return removed, moved
+
+
 def count_pending_media(cfg: dict | None = None, settled_sec: float = SETTLED_SEC) -> int:
     """How many pictures, sound files or videos the scan would take now (no content check yet)."""
     cfg = settings.load() if cfg is None else cfg
@@ -656,6 +705,12 @@ def run_scan(
     reg = load_registry(reg_path)
     if prune_registry(reg) and not dry_run:
         save_registry(reg, reg_path)
+    clean_days = int(cfg.get("device_clean_inputs", 30) or 0)
+    if clean_days and not dry_run:
+        links_gone, originals_gone = clean_old_links(clean_days, reg_path)
+        if links_gone:
+            ui.say("info", f"Old originals moved to the Recycle Bin: {originals_gone}; links removed: {links_gone} (results kept)")
+            reg = load_registry(reg_path)
 
     delete_orig = bool(cfg.get("device_delete_original", False))
     vid_ext = "." + str(cfg.get("default_format", "mp4")).lstrip(".")

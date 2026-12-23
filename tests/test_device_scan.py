@@ -1,6 +1,7 @@
 """The general folder scan: ending only, unsafe roots only, in-place results, links.txt, weak devices."""
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import pytest
@@ -543,6 +544,69 @@ def test_pending_media_counts_only_new_work(tmp_path: Path) -> None:
     }
     device_scan.save_registry(reg)
     assert device_scan.count_pending_media(settings.load(), settled_sec=0.0) == 1
+
+
+# --- Old links ---
+
+def _old_link(tmp_path: Path, days_old: int = 31) -> tuple[Path, Path]:
+    src = tmp_path / "Inputs" / "old.mp4"
+    src.parent.mkdir(parents=True, exist_ok=True)
+    src.write_bytes(b"x" * 100)
+    result = tmp_path / "Results" / "old_compressed.mp4"
+    result.parent.mkdir(parents=True, exist_ok=True)
+    result.write_bytes(b"y" * 10)
+    reg = device_scan.load_registry()
+    reg["entries"][device_scan._file_key(src)] = {
+        "size": 100, "mtime": int(src.stat().st_mtime), "status": "done",
+        "output": str(result), "ts": time.time() - days_old * 86400,
+    }
+    reg["entries"][device_scan._file_key(result)] = {
+        "size": 10, "mtime": int(result.stat().st_mtime), "status": "output_created",
+    }
+    device_scan.save_registry(reg)
+    return src, result
+
+
+def test_an_old_link_is_cleaned_and_its_result_stays(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    src, result = _old_link(tmp_path)
+    monkeypatch.setattr(device_scan, "move_to_trash", lambda p: (p.unlink(), True)[1])
+    assert device_scan.count_compressed_files() == 1
+    assert device_scan.clean_old_links(30) == (1, 1)
+    assert not src.exists() and result.exists()
+    assert device_scan.count_compressed_files() == 1  # the result still counts
+    assert device_scan._file_key(src) not in device_scan.load_registry()["entries"]
+
+
+def test_a_young_link_is_kept(tmp_path: Path) -> None:
+    src, _result = _old_link(tmp_path, days_old=3)
+    assert device_scan.clean_old_links(30) == (0, 0)
+    assert src.exists()
+
+
+def test_a_link_whose_result_is_gone_is_kept(tmp_path: Path) -> None:
+    src, result = _old_link(tmp_path)
+    result.unlink()
+    assert device_scan.clean_old_links(30) == (0, 0)  # the original is the only copy now
+    assert src.exists()
+
+
+def test_nothing_is_cleaned_when_the_setting_is_off(tmp_path: Path) -> None:
+    src, _result = _old_link(tmp_path)
+    assert device_scan.clean_old_links(0) == (0, 0)
+    assert src.exists()
+
+
+def test_a_dry_run_only_counts(tmp_path: Path) -> None:
+    src, _result = _old_link(tmp_path)
+    assert device_scan.clean_old_links(30, dry_run=True) == (1, 1)
+    assert src.exists() and device_scan._file_key(src) in device_scan.load_registry()["entries"]
+
+
+def test_an_original_that_cannot_be_moved_keeps_its_link(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    src, _result = _old_link(tmp_path)
+    monkeypatch.setattr(device_scan, "move_to_trash", lambda p: False)
+    assert device_scan.clean_old_links(30) == (0, 0)
+    assert src.exists() and device_scan._file_key(src) in device_scan.load_registry()["entries"]
 
 
 # --- Settings ---

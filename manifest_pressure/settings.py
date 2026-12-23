@@ -88,13 +88,19 @@ TABLE = {
     "device_images": Setting("Scan: pictures", True, {True: ("On", ""), False: ("Off", "")}),
     "device_audio": Setting("Scan: sound", True, {True: ("On", ""), False: ("Off", "")}),
     "device_delete_original": Setting("Scan: move originals to Recycle Bin", False, {False: ("No", "originals are kept"), True: ("Yes", "after a verified smaller result")}),
+    "device_clean_inputs": Setting("Scan: old originals after", 30,
+                                   {0: ("Never", "originals are kept for ever"),
+                                    30: ("30 days", "moved to the Recycle Bin; the result stays"),
+                                    60: ("60 days", "moved to the Recycle Bin; the result stays"),
+                                    90: ("90 days", "moved to the Recycle Bin; the result stays")},
+                                   about="an original whose result exists is removed after this time, and its link leaves the registry"),
 }
 GROUPS = {
     "Compression": ("engine", "speed", "strength", "processor", "default_format", "sound", "noise", "drop", "preset", "workers"),
     "Folders and watcher": ("inputs_folder", "results_folder", "auto_delete_original", "preview", "keep_days"),
     "Downloads and updates": ("download_quality", "auto_update_tools"),
     "Pictures and sound files": ("picture_strength", "picture_noise", "recording", "recording_bitrate"),
-    "Folder scan": ("device_folder", "device_auto", "device_txt", "device_check_results", "device_video", "device_images", "device_audio", "device_delete_original"),
+    "Folder scan": ("device_folder", "device_auto", "device_txt", "device_check_results", "device_video", "device_images", "device_audio", "device_delete_original", "device_clean_inputs"),
 }
 FOLDERS = {"inputs_folder": "ManifestPressure_Inputs", "results_folder": "ManifestPressure_Results"}
 

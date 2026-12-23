@@ -129,6 +129,11 @@ mistake. This is on by default (Settings -> Folder scan -> "Scan: skip films alr
 anyway. The menu and the live screen also show how many results the tool has on this computer: deleting one lowers the
 number, a new one raises it.
 
+**Old originals are cleaned up.** An original whose result exists is moved to the Recycle Bin after 30 days
+(Settings -> Folder scan -> "Scan: old originals after"; `Never`, 30, 60 or 90 days), and its link leaves the hidden
+registry. The result stays and is still counted. Nothing is removed while the result is missing: the tool never deletes
+the only copy, and a file that cannot be moved keeps its link for the next try.
+
 ```bash
 mfpc scan                      # one pass over the links `.txt`, then the folder of originals and any folder chosen in Settings
 mfpc scan "D:\Media"           # one pass over this folder as well (created if missing); links inside it are taken too
@@ -154,7 +159,7 @@ watcher too (from its next film on), until it is changed. What is written on the
 | Folders and watcher | Folder of originals, folder of results (**on the Desktop**). Delete originals (**no**, yes). Preview while working (**on**, off). Keep paused films (**7** days). Folder watcher on and off |
 | Downloads and updates | Highest quality of downloads (**the best that fits the disk**, 2160, 1440, 1080, 720 or 480 lines). Automatic updates (**on**, off). YouTube cookies. Update now |
 | Pictures and sound files | Strength for pictures and cleaning of their noise. Speech, music or low delay, and the size of sound files |
-| Folder scan | Scan folder (**empty = the folder of originals first**; may stay empty). Scan at every start (**on**). Scan: text files (.txt) in the folder of originals (**on**). Scan: skip films already compressed (**on**). Scan videos, pictures, sound (**on** each). Move originals to Recycle Bin (**no**, yes) |
+| Folder scan | Scan folder (**empty = the folder of originals first**; may stay empty). Scan at every start (**on**). Scan: text files (.txt) in the folder of originals (**on**). Scan: skip films already compressed (**on**). Scan videos, pictures, sound (**on** each). Move originals to Recycle Bin (**no**, yes). Old originals after (**30 days**; never, 60, 90) |
 
 "First values" sets everything back. Engine 10 aims at a size, whatever the film shows:
 "Balanced" at a sixth of the original or less, "Smaller file" at a ninth, "Better picture" at two fifths. Engine 9 is near its limit already: "Smaller file"
